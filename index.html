@@ -47,7 +47,7 @@
   <!-- ===== Base styles ===== -->
   <link rel="stylesheet" href="style.css">
 
-  <!-- ===== v5 Enhancements (inline) ===== -->
+  <!-- ===== Inline Styles (v5 + Batch 3 Upgrades) ===== -->
   <style>
     /* Value line */
     .value-line{max-width:440px;margin:12px auto 0;font-size:12px;line-height:1.55;color:var(--muted)}
@@ -57,8 +57,7 @@
       transition:transform .2s ease, box-shadow .25s ease, border-color .25s ease, background .25s ease
     }
     .primary-btn:hover,.secondary-btn:hover,.icon-btn:hover,.music-btn:hover,.stats-card button:hover{
-      transform:translateY(-2px);
-      box-shadow:0 10px 24px rgba(0,0,0,.22)
+      transform:translateY(-2px); box-shadow:0 10px 24px rgba(0,0,0,.22)
     }
     .primary-btn:active,.secondary-btn:active,.icon-btn:active{transform:translateY(0) scale(.97)}
 
@@ -66,7 +65,7 @@
     .reveal{opacity:0;transform:translateY(22px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
     .reveal.in{opacity:1;transform:none}
 
-    /* Music disc spin while playing */
+    /* Music disc spin */
     .music-card.playing .disc{animation:hk-spin 6s linear infinite}
     @keyframes hk-spin{to{transform:rotate(360deg)}}
 
@@ -78,14 +77,12 @@
         position:fixed;left:8px;right:8px;bottom:8px;padding:8px;
         border-radius:18px;background:rgba(15,25,43,.92);
         backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-        border:1px solid var(--line);
-        z-index:80;box-shadow:0 12px 30px rgba(0,0,0,.4)
+        border:1px solid var(--line); z-index:80;box-shadow:0 12px 30px rgba(0,0,0,.4)
       }
       .mobile-cta a,.mobile-cta button{
         display:grid;place-items:center;padding:11px 6px;border-radius:12px;
         border:0;background:rgba(255,255,255,.06);color:var(--text);
-        text-decoration:none;font-size:11px;font-weight:700;cursor:pointer;
-        font-family:inherit
+        text-decoration:none;font-size:11px;font-weight:700;cursor:pointer; font-family:inherit
       }
       .mobile-cta a:first-child{background:linear-gradient(135deg,var(--green),#20b9a2);color:#04110b}
       .shell{padding-bottom:92px}
@@ -97,6 +94,35 @@
       .reveal{opacity:1;transform:none;transition:none}
       .music-card.playing .disc{animation:none}
     }
+
+    /* ===== NEW VISUAL UPGRADES (Batch 3) ===== */
+    /* 1. Skills Progress Bars */
+    .skills-bars{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+    .skill-bar{display:flex;flex-direction:column;gap:6px}
+    .skill-label{display:flex;justify-content:space-between;font-size:11px;font-weight:700}
+    .skill-label b{color:var(--green);font-size:10px}
+    .skill-track{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+    body.light .skill-track{background:rgba(13,36,54,.08)}
+    .skill-track i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--green),#20b9a2,var(--blue));transition:width 1.5s cubic-bezier(.16,1,.3,1)}
+
+    /* 2. Premium Timeline */
+    .timeline{position:relative;padding-left:20px;margin-top:10px}
+    .timeline::before{content:'';position:absolute;left:5px;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--green),var(--blue),transparent)}
+    .timeline-item{position:relative;margin-bottom:22px}
+    .timeline-item:last-child{margin-bottom:0}
+    .timeline-dot{position:absolute;left:-21px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--green);box-shadow:0 0 10px rgba(40,209,124,.4);z-index:2}
+    .timeline-content{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px; transition: .2s;}
+    .timeline-content:hover{transform:translateX(4px); border-color: rgba(40,209,124,.4);}
+    .timeline-date{display:inline-block;padding:3px 8px;border-radius:99px;background:rgba(40,209,124,.1);color:var(--green);font-size:9px;font-weight:800;margin-bottom:8px}
+    .timeline-content h3{font-size:14px;margin:0 0 4px;font-weight:800}
+    .timeline-content p{font-size:11px;color:var(--muted);margin:0}
+
+    /* 3. Live Widget (Pulse) */
+    .live-widget{display:flex;align-items:center;gap:10px;padding:10px 14px;margin:16px auto 0;width:fit-content;border-radius:999px;border:1px solid rgba(40,209,124,.3);background:rgba(40,209,124,.08);font-size:11px;backdrop-filter:blur(10px);animation:float 3s ease-in-out infinite}
+    .live-widget b{color:var(--green)}
+    .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(40,209,124,.7);animation:pulse 2s infinite}
+    @keyframes pulse {0%{transform:scale(.95);box-shadow:0 0 0 0 rgba(40,209,124,.7)}70%{transform:scale(1);box-shadow:0 0 0 6px rgba(40,209,124,0)}100%{transform:scale(.95);box-shadow:0 0 0 0 rgba(40,209,124,0)}}
+    @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   </style>
 </head>
 <body>
@@ -138,6 +164,12 @@
         <a class="primary-btn" data-track="Email" href="mailto:pharekrishna09@gmail.com">✉ Email Me</a>
         <button class="secondary-btn" id="shareBtn">↗ Share Profile</button>
       </div>
+
+      <!-- NEW: Live Widget -->
+      <div class="live-widget">
+        <div class="pulse-dot"></div>
+        <span>Currently building: <b>Portfolio AI</b></span>
+      </div>
     </section>
 
     <section class="announcement-bar card" id="announcementBar" style="display:none">
@@ -159,22 +191,57 @@
       <div class="social-grid" id="socialGrid"></div>
     </section>
 
+    <!-- UPDATED: About Me with Skill Bars -->
     <section class="section card about-card">
       <div class="section-head"><h2>About Me</h2><span>Profile</span></div>
-      <p>I’m <b>Harekrishna Patel</b>, a technology-focused learner with experience in inventory &amp; stock management and a strong interest in building practical digital products and web experiences.</p>
-      <div class="skills">
-        <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Supabase</span>
-        <span>GitHub Pages</span><span>MS Excel</span><span>Data Handling</span><span>Inventory</span>
+      <p>I’m <b>Harekrishna Patel</b>, a technology-focused learner with experience in inventory &amp; stock management and a strong interest in building practical digital products and web experiences. Currently pursuing <b>Online B.Tech from LPU University</b>.</p>
+      
+      <div class="skills-bars">
+        <div class="skill-bar"><div class="skill-label"><span>HTML</span><b>85%</b></div><div class="skill-track"><i data-pct="85%"></i></div></div>
+        <div class="skill-bar"><div class="skill-label"><span>CSS</span><b>80%</b></div><div class="skill-track"><i data-pct="80%"></i></div></div>
+        <div class="skill-bar"><div class="skill-label"><span>JavaScript</span><b>70%</b></div><div class="skill-track"><i data-pct="70%"></i></div></div>
+        <div class="skill-bar"><div class="skill-label"><span>Supabase</span><b>65%</b></div><div class="skill-track"><i data-pct="65%"></i></div></div>
+        <div class="skill-bar"><div class="skill-label"><span>Inventory Management</span><b>95%</b></div><div class="skill-track"><i data-pct="95%"></i></div></div>
+        <div class="skill-bar"><div class="skill-label"><span>MS Excel</span><b>90%</b></div><div class="skill-track"><i data-pct="90%"></i></div></div>
       </div>
     </section>
 
+    <!-- UPDATED: Premium Timeline replacing Snapshot -->
     <section class="section">
-      <div class="section-head"><h2>Professional</h2><span>Snapshot</span></div>
-      <div class="info-grid">
-        <article><span>🎓</span><b>Education</b><small>B.Sc. Zoology (Honours)</small></article>
-        <article><span>📦</span><b>Experience</b><small>Stock &amp; Inventory Operations</small></article>
-        <article><span>🧑‍💻</span><b>Web Projects</b><small>Practical tools &amp; websites</small></article>
-        <article><span>✨</span><b>Interests</b><small>Tech, design &amp; automation</small></article>
+      <div class="section-head"><h2>My Journey</h2><span>Timeline</span></div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <span class="timeline-date">2023 - Present</span>
+            <h3>Stock Manager</h3>
+            <p>Prem Mart • Ranchi, Jharkhand</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <span class="timeline-date">2022</span>
+            <h3>Stock Handler / Inventory Assistant</h3>
+            <p>Hindustan Distributors • Gurugram</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <span class="timeline-date">2022 - Present</span>
+            <h3>B.Sc Zoology & Online B.Tech</h3>
+            <p>Radha Govind University & LPU Punjab</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-dot"></div>
+          <div class="timeline-content">
+            <span class="timeline-date">2020 - 2022</span>
+            <h3>Matriculation & Intermediate</h3>
+            <p>High School Mahamda, Siwan</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -221,26 +288,28 @@
       <a href="admin.html">Admin</a>
     </footer>
   </main>
-<!-- ===== HK Assistant Chatbot ===== -->
-<button class="chat-fab" id="chatFab" aria-label="Open chat">
-  <span>💬</span>
-</button>
 
-<div class="chat-panel" id="chatPanel" aria-hidden="true">
-  <div class="chat-head">
-    <div class="chat-head-info">
-      <div class="chat-avatar">H</div>
-      <div><b>HK Assistant</b><small>Ask me anything</small></div>
+  <!-- ===== HK Assistant Chatbot ===== -->
+  <button class="chat-fab" id="chatFab" aria-label="Open chat">
+    <span>💬</span>
+  </button>
+
+  <div class="chat-panel" id="chatPanel" aria-hidden="true">
+    <div class="chat-head">
+      <div class="chat-head-info">
+        <div class="chat-avatar">H</div>
+        <div><b>HK Assistant</b><small>Ask me anything</small></div>
+      </div>
+      <button class="chat-close" id="chatClose" aria-label="Close chat">×</button>
     </div>
-    <button class="chat-close" id="chatClose" aria-label="Close chat">×</button>
+    <div class="chat-body" id="chatBody"></div>
+    <div class="chat-quick" id="chatQuick"></div>
+    <form class="chat-form" id="chatForm">
+      <input type="text" id="chatInput" placeholder="Type your question..." autocomplete="off" maxlength="200">
+      <button type="submit" aria-label="Send">➤</button>
+    </form>
   </div>
-  <div class="chat-body" id="chatBody"></div>
-  <div class="chat-quick" id="chatQuick"></div>
-  <form class="chat-form" id="chatForm">
-    <input type="text" id="chatInput" placeholder="Type your question..." autocomplete="off" maxlength="200">
-    <button type="submit" aria-label="Send">➤</button>
-  </form>
-</div>
+
   <!-- ===== Mobile sticky CTA ===== -->
   <div class="mobile-cta" id="mobileCta">
     <a href="mailto:pharekrishna09@gmail.com" data-track="Email-mobile">✉ Email</a>
@@ -278,9 +347,9 @@
   <script src="supabase-config.js"></script>
   <script src="app.js"></script>
 
-  <!-- ===== v5 Enhancements JS ===== -->
+  <!-- ===== Inline Scripts (v5 Enhancements + Skill Animations) ===== -->
   <script>
-    /* Scroll reveal (safe — skips if IntersectionObserver missing) */
+    /* Scroll reveal */
     (function(){
       const els = document.querySelectorAll('main > section, main > footer');
       if(!('IntersectionObserver' in window)) return;
@@ -298,7 +367,7 @@
         const rect = e.getBoundingClientRect();
         const inView = rect.top < window.innerHeight - 40 && rect.bottom > 0;
         if(inView){
-          e.classList.add('reveal','in');       // above-the-fold → no flash
+          e.classList.add('reveal','in'); // Above-the-fold
         } else {
           e.classList.add('reveal');
           io.observe(e);
@@ -316,7 +385,7 @@
       audio.addEventListener('ended', ()=>card.classList.remove('playing'));
     })();
 
-    /* Mobile share button → reuse existing shareProfile() */
+    /* Mobile share button */
     document.addEventListener('DOMContentLoaded', ()=>{
       const btn = document.getElementById('mobileShareBtn');
       if(!btn) return;
@@ -326,7 +395,7 @@
       });
     });
 
-    /* Auto lazy-load images inserted by app.js */
+    /* Auto lazy-load images */
     (function(){
       const tag = img => {
         if(!img.hasAttribute('loading'))  img.setAttribute('loading','lazy');
@@ -338,6 +407,22 @@
           else if(n.querySelectorAll) n.querySelectorAll('img').forEach(tag);
         }));
       }).observe(document.body, { childList:true, subtree:true });
+    })();
+
+    /* NEW: Animated Skills Bar */
+    (function(){
+      const bars = document.querySelectorAll('.skill-track i');
+      if(!bars.length) return;
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if(en.isIntersecting){
+            const el = en.target;
+            setTimeout(() => { el.style.width = el.dataset.pct; }, 200);
+            io.unobserve(el);
+          }
+        });
+      }, { threshold: 0.3 });
+      bars.forEach(b => io.observe(b));
     })();
   </script>
   <script src="chatbot.js"></script>
