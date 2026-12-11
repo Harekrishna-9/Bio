@@ -7,7 +7,7 @@
   /* ============ CONFIG — YAHAN API KEY DAALO ============ */
   const AI_CONFIG = {
     provider: 'groq',
-    apiKey:   'PASTE_YOUR_GROQ_KEY_HERE',   // 👈 gsk_... yahan
+    apiKey:   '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,   // 👈 gsk_... yahan
     model:    'llama-3.3-70b-versatile',
     maxTokens: 500,
     temperature: 0.7
