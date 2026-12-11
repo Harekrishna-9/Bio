@@ -401,3 +401,11 @@ body.light .chat-quick button{background:rgba(13,36,54,.04)}
     width:auto;height:auto;max-height:none;
   }
 }
+/* AI streaming cursor */
+.ai-cursor{
+  display:inline-block;
+  color:var(--green);
+  animation:blink 1s steps(2) infinite;
+  margin-left:2px;
+}
+@keyframes blink{50%{opacity:0}}
