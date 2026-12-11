@@ -409,3 +409,28 @@ body.light .chat-quick button{background:rgba(13,36,54,.04)}
   margin-left:2px;
 }
 @keyframes blink{50%{opacity:0}}
+/* ===== BATCH 4: Scroll Progress & 3D Tilt ===== */
+
+/* 1. Scroll Progress Bar */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--green), var(--blue));
+  width: 0%;
+  z-index: 9999;
+  box-shadow: 0 0 10px rgba(40, 209, 124, 0.5);
+  transition: width 0.1s ease-out;
+}
+
+/* 2. 3D Tilt Base Classes */
+.tilt-card {
+  transition: transform 0.15s ease-out, box-shadow 0.2s ease;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* Card ke andar ka content thoda pop-out lage */
+.tilt-card > * {
+  transform: translateZ(20px);
+}
