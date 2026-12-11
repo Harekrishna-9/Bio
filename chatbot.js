@@ -4,7 +4,7 @@
 (function(){
   /* ============ CONFIG — YAHAN API KEY DAALO ============ */
   const AI_CONFIG = {
-    apiKey: 'PASTE_YOUR_GROQ_KEY_HERE',  // 👈 gsk_... (quotes ke andar, spaces nahi)
+    apiKey: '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',  // 👈 gsk_... (quotes ke andar, spaces nahi)
     model:  'llama-3.3-70b-versatile',
     maxTokens: 500,
     temperature: 0.7
