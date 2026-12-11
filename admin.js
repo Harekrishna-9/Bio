@@ -3,9 +3,6 @@ const $$=s=>[...document.querySelectorAll(s)];
 const cfg=window.HK_SUPABASE||{};
 const ready=cfg.url && cfg.anonKey && !cfg.anonKey.includes("PASTE_");
 const sb=ready?supabase.createClient(cfg.url,cfg.anonKey):null;
-// Public reader intentionally stays anonymous.
-// This lets Admin load the same Highlights/Gallery rows that are visible on the public profile,
-// while all Update/Delete actions still use the authenticated `sb` client.
 const publicSb=ready?supabase.createClient(cfg.url,cfg.anonKey,{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
 }):null;
@@ -19,7 +16,6 @@ function fmt(v){try{return new Date(v).toLocaleString()}catch{return v}}
 function remaining(expires){const ms=new Date(expires)-Date.now();if(ms<=0)return"Expired";const h=Math.ceil(ms/3600000);return h<24?`${h}h left`:`${Math.ceil(h/24)}d left`}
 function durationMs(){const p=$("#durationPreset").value;if(p==="24h")return 86400000;if(p==="3d")return 3*86400000;if(p==="5d")return 5*86400000;if(p==="7d")return 7*86400000;const n=Math.max(1,Number($("#customDuration").value)||1);return $("#customDurationUnit").value==="days"?n*86400000:n*3600000}
 async function uploadFile(file,folder){if(!file)return null;const path=`${folder}/${safeName(file.name)}`;const {error}=await sb.storage.from(cfg.bucket).upload(path,file,{cacheControl:"3600"});if(error)throw error;return sb.storage.from(cfg.bucket).getPublicUrl(path).data.publicUrl}
-
 
 function enforceLoggedOutViewV6(){
   document.body.classList.remove("admin-mode");
@@ -106,8 +102,6 @@ $("#addMusicBtn").onclick=async()=>{
 window.updateMusic=async(id,clip,enabled)=>{const title=prompt("Song title update karein (blank = same):","");const sec=Number(prompt("Clip seconds 30 se 60:",String(clip)));if(!Number.isFinite(sec)||sec<30||sec>60)return alert("30-60 sec allowed");const payload={clip_seconds:sec,enabled};if(title)payload.title=title;const {error}=await sb.from("music_playlist").update(payload).eq("id",id);if(error)return alert(error.message);loadMusic()}
 window.deleteMusic=async id=>{if(!confirm("Delete this song?"))return;const {error}=await sb.from("music_playlist").delete().eq("id",id);if(error)return alert(error.message);loadMusic()}
 
-
-
 function buildFakeWaveform(){
   const box=$("#waveformBars"); if(!box)return;
   let s=17; const bars=[];
@@ -177,7 +171,7 @@ async function loadStories(){
   $("#storyList").innerHTML=current.map(s=>storyCard(s,false)).join("")||'<div class="notice-box">No current stories.</div>';
   $("#archiveList").innerHTML=expired.map(s=>storyCard(s,true)).join("")||'<div class="notice-box">No expired stories yet.</div>';
 }
-function storyCard(s,archived){const start=new Date(s.starts_at||s.created_at),scheduled=start>Date.now(),thumb=s.type==="image"&&s.media_url?`<img src="${esc(s.media_url)}">`:s.type==="video"&&s.media_url?`<video src="${esc(s.media_url)}"></video>`:esc(s.emoji||"✨");return `<div class="data-card"><div class="thumb">${thumb}</div><div class="data-main"><b>${archived?"ARCHIVED":scheduled?"SCHEDULED":"ACTIVE"} • ${esc(s.type.toUpperCase())}</b><small>${scheduled?`Starts ${fmt(start)}`:archived?`Expired ${fmt(s.expires_at)}`:remaining(s.expires_at)}</small></div><div class="data-actions">${!archived?`<button class="mini-btn save" onclick="editStory(\'${s.id}\')">Edit</button><button class="mini-btn save" onclick="openStoryHighlight(\'${s.id}\')">★ Highlight</button>`:""}<button class="mini-btn delete" onclick="deleteStory(\'${s.id}\')">Delete</button></div></div>`}
+function storyCard(s,archived){const start=new Date(s.starts_at||s.created_at),scheduled=start>Date.now(),thumb=s.type==="image"&&s.media_url?`<img src="${esc(s.media_url)}">`:s.type==="video"&&s.media_url?`<video src="${esc(s.media_url)}"></video>`:esc(s.emoji||"✨");return `<div class="data-card"><div class="thumb">${thumb}</div><div class="data-main"><b>${archived?"ARCHIVED":scheduled?"SCHEDULED":"ACTIVE"} • ${esc(s.type.toUpperCase())}</b><small>${scheduled?`Starts ${fmt(start)}`:archived?`Expired ${fmt(s.expires_at)}`:remaining(s.expires_at)}</small></div><div class="data-actions">${!archived?`<button class="mini-btn save" onclick="editStory('${s.id}')">Edit</button><button class="mini-btn save" onclick="openStoryHighlight('${s.id}')">★ Highlight</button>`:""}<button class="mini-btn delete" onclick="deleteStory('${s.id}')">Delete</button></div></div>`}
 async function publishStory(draftMode=false){
   try{const type=$("#storyType").value;let media_url=null;if(type!=="text"){const f=$("#storyFile").files[0];if(!f)return setMsg("#storyMsg","File choose karein.",true);media_url=await uploadFile(f,"stories")}if(type==="text"&&!$("#storyText").value.trim())return setMsg("#storyMsg","Text likhein.",true);const start=storyStart();if(!start||isNaN(start))return setMsg("#storyMsg","Valid schedule time choose karein.",true);const expires=new Date(start.getTime()+durationMs());
     const selectedMusic=getSelectedStorySong();
@@ -241,8 +235,6 @@ window.deleteStory=async id=>{if(!confirm("Delete story?"))return;const {error}=
 let activeHighlightId=null;
 
 async function loadHighlights(){
-  // Read highlight folders/items with the same anonymous access used by the public profile.
-  // View analytics stay private and are read separately with the authenticated admin client.
   const {data,error}=await publicSb.from("highlights")
     .select("*,highlight_items(*)")
     .order("sort_order",{ascending:true})
@@ -255,7 +247,6 @@ async function loadHighlights(){
 
   const rows=data||[];
 
-  // Private analytics query: only logged-in admin can read this table.
   const {data:viewRows,error:viewError}=await sb.from("highlight_views").select("highlight_id");
   const viewMap={};
   if(!viewError){
@@ -445,7 +436,7 @@ window.deleteGallery=async id=>{
   await loadGallery();
 };
 
-async function loadLinks(){const {data,error}=await sb.from("profile_links").select("*").order("link_type").order("sort_order");if(error){$("#linksList").innerHTML=`<div class="notice-box">${esc(error.message)} — Run upgrade-v3.sql first.</div>`;return}$("#linksList").innerHTML=(data||[]).map(x=>`<div class="data-card"><div class="thumb">${esc(x.icon||"↗")}</div><div class="data-main"><b>${esc(x.title)} • ${esc(x.link_type)}</b><small>${esc(x.subtitle||"")} • ${esc(x.url)}</small></div><div class="data-actions"><button class="mini-btn" onclick="moveLink(\'${x.id}\',-1)">↑</button><button class="mini-btn" onclick="moveLink(\'${x.id}\',1)">↓</button><button class="mini-btn save" onclick="updateLink(\'${x.id}\')">Update</button><button class="mini-btn delete" onclick="deleteLink(\'${x.id}\')">Delete</button></div></div>`).join("")||'<div class="notice-box">No links.</div>'}
+async function loadLinks(){const {data,error}=await sb.from("profile_links").select("*").order("link_type").order("sort_order");if(error){$("#linksList").innerHTML=`<div class="notice-box">${esc(error.message)} — Run upgrade-v3.sql first.</div>`;return}$("#linksList").innerHTML=(data||[]).map(x=>`<div class="data-card"><div class="thumb">${esc(x.icon||"↗")}</div><div class="data-main"><b>${esc(x.title)} • ${esc(x.link_type)}</b><small>${esc(x.subtitle||"")} • ${esc(x.url)}</small></div><div class="data-actions"><button class="mini-btn" onclick="moveLink('${x.id}',-1)">↑</button><button class="mini-btn" onclick="moveLink('${x.id}',1)">↓</button><button class="mini-btn save" onclick="updateLink('${x.id}')">Update</button><button class="mini-btn delete" onclick="deleteLink('${x.id}')">Delete</button></div></div>`).join("")||'<div class="notice-box">No links.</div>'}
 $("#addLinkBtn").onclick=async()=>{const p={link_type:$("#linkType").value,title:$("#linkTitle").value.trim(),subtitle:$("#linkSubtitle").value.trim()||null,url:$("#linkUrl").value.trim(),icon:$("#linkIcon").value.trim()||"↗"};if(!p.title||!p.url)return alert("Title and URL required");const {error}=await sb.from("profile_links").insert(p);if(error)return alert(error.message);$("#linkTitle").value="";$("#linkSubtitle").value="";$("#linkUrl").value="";loadLinks()}
 window.updateLink=async id=>{const {data,error}=await sb.from("profile_links").select("*").eq("id",id).single();if(error)return alert(error.message);const title=prompt("Title:",data.title);if(title===null)return;const subtitle=prompt("Subtitle:",data.subtitle||"");if(subtitle===null)return;const url=prompt("URL:",data.url);if(url===null)return;const {error:e}=await sb.from("profile_links").update({title:title.trim()||data.title,subtitle:subtitle.trim()||null,url:url.trim()||data.url}).eq("id",id);if(e)return alert(e.message);loadLinks()}
 
@@ -532,3 +523,23 @@ $("#saveDashboardLayout")?.addEventListener("click",()=>{applyDashboardLayoutV6(
 $("#resetDashboardLayout")?.addEventListener("click",()=>{localStorage.removeItem(DASHBOARD_LAYOUT_KEY_V6);applyDashboardLayoutV6()});
 document.querySelectorAll("[data-v6-nav]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.v6Nav;if(k==="top"){window.scrollTo({top:0,behavior:"smooth"})}else{const el=document.querySelector(`#admin [data-dashboard-section="${k}"]`);if(el&&!el.classList.contains("section-hidden-v6"))el.scrollIntoView({behavior:"smooth",block:"start"})}$("#adminSidebar")?.classList.remove("open")}));
 $("#mobileSidebarToggle")?.addEventListener("click",()=>$("#adminSidebar")?.classList.toggle("open"));
+
+// === PWA Fallback Buttons ===
+document.addEventListener("DOMContentLoaded", () => {
+  const installBtn = document.getElementById("installAppBtn");
+  const installGuide = document.getElementById("installGuide");
+  const closeInstallGuide = document.getElementById("closeInstallGuide");
+  
+  if (installBtn && installGuide) {
+    installBtn.addEventListener("click", () => {
+      if (!window.HK_PWA_INSTALL_HANDLED) {
+        installGuide.classList.add("open");
+      }
+    });
+  }
+  if (closeInstallGuide && installGuide) {
+    closeInstallGuide.addEventListener("click", () => {
+      installGuide.classList.remove("open");
+    });
+  }
+});
