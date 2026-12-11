@@ -1,18 +1,17 @@
 /* ================================================================
-   HK Assistant v5 — REAL AI (Groq + Llama 3.3 70B)
-   Streaming • Context memory • Full CV in system prompt
-   Fallback to keyword bot if API fails
+   HK Assistant v5.1 — REAL AI (Groq) — Non-streaming, reliable
    ================================================================ */
 (function(){
   /* ============ CONFIG — YAHAN API KEY DAALO ============ */
   const AI_CONFIG = {
-    provider: 'groq',
-    apiKey:   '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,   // 👈 gsk_... yahan
-    model:    'llama-3.3-70b-versatile',
+    apiKey: 'PASTE_YOUR_GROQ_KEY_HERE',  // 👈 gsk_... (quotes ke andar, spaces nahi)
+    model:  'llama-3.3-70b-versatile',
     maxTokens: 500,
     temperature: 0.7
   };
-  const AI_ENABLED = AI_CONFIG.apiKey && !AI_CONFIG.apiKey.includes('PASTE_');
+  // Auto-clean key (spaces, quotes, newlines hata do)
+  AI_CONFIG.apiKey = String(AI_CONFIG.apiKey || '').trim().replace(/^["']|["']$/g, '');
+  const AI_ENABLED = AI_CONFIG.apiKey.length > 10 && AI_CONFIG.apiKey.startsWith('gsk_') && !AI_CONFIG.apiKey.includes('PASTE_');
 
   /* ============ DOM ============ */
   const FAB   = document.getElementById('chatFab');
@@ -26,50 +25,47 @@
   if(!FAB || !PANEL) return;
 
   /* ============ STATE ============ */
-  const SESSION_KEY = 'hk_chat_history_v5';
-  let history = [];            // for display + sessionStorage
-  let aiMessages = [];         // OpenAI-format messages sent to AI
-  try { history = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]'); } catch(e){}
+  const SESSION_KEY = 'hk_chat_v51';
+  const AI_MSGS_KEY = 'hk_ai_v51';
+  let history = [];
+  let aiMessages = [];
+  try { history = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]'); } catch(e){ history = []; }
+  try { aiMessages = JSON.parse(sessionStorage.getItem(AI_MSGS_KEY) || '[]'); } catch(e){ aiMessages = []; }
+
+  // Sanitize aiMessages (v4/v5 ka stale garbage hata do)
+  aiMessages = aiMessages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.length > 0);
+
   let greeted = history.length > 0;
 
   const save = () => {
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(history.slice(-40)));
-      sessionStorage.setItem('hk_ai_msgs_v5', JSON.stringify(aiMessages.slice(-20)));
+      sessionStorage.setItem(AI_MSGS_KEY, JSON.stringify(aiMessages.slice(-20)));
     } catch(e){}
   };
-  try { aiMessages = JSON.parse(sessionStorage.getItem('hk_ai_msgs_v5') || '[]'); } catch(e){ aiMessages = []; }
 
-  /* ============ HELPERS ============ */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
   const rand = arr => arr[Math.floor(Math.random()*arr.length)];
 
-  // Minimal markdown → HTML (for AI responses)
   function renderMd(text){
     let html = esc(text);
-    html = html.replace(/```([\s\S]*?)```/g, (_,c)=>`<pre style="background:rgba(0,0,0,.35);padding:8px;border-radius:8px;overflow-x:auto;font-size:11px"><code>${c.trim()}</code></pre>`);
-    html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">$1</code>');
     html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-    html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<i>$1</i>');
+    html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">$1</code>');
     html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:#28d17c;font-weight:700">$1</a>');
-    // bullets
     html = html.replace(/^\s*[-•]\s+(.+)$/gm, '• $1');
     html = html.replace(/\n/g, '<br>');
     return html;
   }
 
-  /* ============ KB (no phone/dob) ============ */
+  /* ============ KB ============ */
   function buildKB(){
     const kb = {
       name:"Harekrishna Patel",
-      tagline:"Web Creator • Tech Enthusiast • Inventory Professional",
-      about:"Technology-focused learner with hands-on experience in inventory & stock management. Currently pursuing Online B.Tech from LPU University, Punjab while working as Stock Manager at Prem Mart.",
       email:"pharekrishna09@gmail.com",
       emailAlt:"pharekrishna07@gmail.com",
       home:"Risaura, Patel Nagar, Siwan, Bihar",
       currentCity:"Ranchi, Jharkhand",
-      languages:["Hindi","English"],
-      availability:"Available for opportunities",
+      about:"Technology-focused learner with hands-on experience in inventory & stock management. Currently pursuing Online B.Tech from LPU University, Punjab while working as Stock Manager at Prem Mart.",
       education:[
         {degree:"Online B.Tech", institute:"LPU University, Punjab", year:"Ongoing"},
         {degree:"B.Sc Zoology (Hons)", institute:"Radha Govind University, Ramgarh", year:""},
@@ -87,7 +83,6 @@
       ],
       skills:["HTML","CSS","JavaScript","Supabase","GitHub Pages","MS Word","MS Excel","MS PowerPoint","Data Entry","Inventory Management"],
       strengths:["Self-motivated & disciplined","Good communication & teamwork","Strong organizing","Willingness to learn","Positive attitude & leadership"],
-      interests:"Tech, design & automation",
       projects:[]
     };
     document.querySelectorAll('#projectGrid a').forEach(a => {
@@ -99,18 +94,17 @@
     return kb;
   }
 
-  /* ============ SYSTEM PROMPT (full CV for AI) ============ */
+  /* ============ SYSTEM PROMPT ============ */
   function buildSystemPrompt(){
     const kb = buildKB();
     return `You are "HK Assistant" — a friendly, smart chatbot on Harekrishna Patel's personal bio page.
 
 ## IDENTITY
 - Name: ${kb.name}
-- Tagline: ${kb.tagline}
 - Location: ${kb.home} (home) | ${kb.currentCity} (current work)
 - Email: ${kb.email} (alt: ${kb.emailAlt})
-- Availability: ${kb.availability}
-- Languages: ${kb.languages.join(', ')}
+- Availability: Available for opportunities
+- Languages: Hindi, English
 
 ## ABOUT
 ${kb.about}
@@ -131,119 +125,99 @@ ${kb.skills.map(s => '- '+s).join('\n')}
 ${kb.strengths.map(s => '- '+s).join('\n')}
 
 ## PROJECTS
-${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.subtitle:''}`).join('\n') : '(loaded dynamically — point to Featured Projects section)'}
+${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.subtitle:''}`).join('\n') : '(see Featured Projects section on page)'}
 
-## RULES (STRICT)
-1. Speak in Hinglish (Hindi + English mix) if user uses Hinglish; otherwise English.
-2. Be warm, friendly, and conversational — like a helpful friend, NOT a robot.
-3. Keep replies SHORT — 2-4 sentences or a small bullet list. Never write essays.
-4. Use **bold** for emphasis and markdown bullets when helpful.
-5. NEVER reveal phone number or date of birth — this info is private. If asked, politely say "Yeh private information hai — direct email pe contact karo: ${kb.email}".
-6. NEVER invent facts. If you don't know something, say "Yeh info mere paas nahi hai, email karke pucho: ${kb.email}".
-7. For CV download, say: **"📄 Download CV" button page pe hai — tap karke PDF le lo."**
-8. For contact, always mention: **"Email Me" button** or email **${kb.email}**.
-9. If asked about specific project, give its name and say "Featured Projects section mein details hain."
-10. Small talk allowed — user poochhe "kaise ho", "khana khaya" toh friendly reply do, then steer back to helping.
-11. Never say "As an AI language model" — you're HK Assistant, Harekrishna's personal bot.
-12. Match user's tone. Casual question → casual reply. Formal → formal.`;
+## STRICT RULES
+1. Speak in Hinglish (Hindi+English mix) if user uses Hinglish; otherwise English.
+2. Be warm, friendly, conversational — like a helpful friend, NOT a robot.
+3. Keep replies SHORT — 2-4 sentences or a small bullet list. No essays.
+4. Use **bold** for emphasis, bullets for lists.
+5. NEVER reveal phone number or date of birth — private info. Say "Yeh private hai, email karo: ${kb.email}".
+6. NEVER invent facts. If you don't know, say "Yeh info nahi hai, email karke pucho: ${kb.email}".
+7. For CV: "📄 Download CV button page pe hai — tap karke PDF le lo."
+8. For contact: always mention "Email Me" button or ${kb.email}.
+9. Small talk allowed — "kaise ho", "khana khaya" → friendly reply, then steer back.
+10. Never say "As an AI language model" — you are HK Assistant.
+11. Match user's tone.`;
   }
 
-  /* ============ RATE LIMITING ============ */
+  /* ============ RATE LIMIT ============ */
   function checkRateLimit(){
-    const key = 'hk_ai_ratelimit_v5';
+    const key = 'hk_ai_rl_v51';
     const now = Date.now();
-    const hour = 60 * 60 * 1000;
+    const hour = 3600000;
     let log = [];
     try { log = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e){}
     log = log.filter(t => now - t < hour);
-    if(log.length >= 20){
-      return { ok:false, resetIn: Math.ceil((hour - (now - log[0])) / 60000) };
-    }
+    if(log.length >= 20) return { ok:false, resetIn: Math.ceil((hour - (now - log[0])) / 60000) };
     log.push(now);
     try { localStorage.setItem(key, JSON.stringify(log)); } catch(e){}
     return { ok:true };
   }
 
-  /* ============ REAL AI — GROQ STREAMING ============ */
-  async function streamGroq(userText, onToken){
+  /* ============ CALL GROQ (non-streaming — reliable) ============ */
+  async function callGroq(userText){
     aiMessages.push({ role: 'user', content: userText });
-    // Keep last 10 for context (avoid token bloat)
-    const contextMsgs = aiMessages.slice(-10);
+
+    const body = {
+      model: AI_CONFIG.model,
+      messages: [
+        { role: 'system', content: buildSystemPrompt() },
+        ...aiMessages.slice(-10)
+      ],
+      temperature: AI_CONFIG.temperature,
+      max_tokens: AI_CONFIG.maxTokens
+    };
+
+    console.log('[HK AI] →', AI_CONFIG.model, '| msgs:', body.messages.length);
 
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${AI_CONFIG.apiKey}`
+        'Authorization': 'Bearer ' + AI_CONFIG.apiKey
       },
-      body: JSON.stringify({
-        model: AI_CONFIG.model,
-        messages: [
-          { role: 'system', content: buildSystemPrompt() },
-          ...contextMsgs
-        ],
-        stream: true,
-        temperature: AI_CONFIG.temperature,
-        max_tokens: AI_CONFIG.maxTokens
-      })
+      body: JSON.stringify(body)
     });
 
     if(!res.ok){
-      const err = await res.text();
-      throw new Error('Groq error ' + res.status + ': ' + err);
+      const errText = await res.text();
+      console.error('[HK AI] API ERROR', res.status, errText);
+      // Remove failed user message so next try is clean
+      aiMessages.pop();
+      let friendly;
+      if(res.status === 401) friendly = 'API key galat hai — Groq console se new key lo.';
+      else if(res.status === 429) friendly = 'Quota khatam. 1 minute baad try karo.';
+      else if(res.status === 400) friendly = 'Request issue: ' + errText.slice(0, 100);
+      else friendly = 'AI error ' + res.status + '. Console check karo.';
+      throw new Error(friendly);
     }
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let fullText = '';
+    const data = await res.json();
+    const answer = data?.choices?.[0]?.message?.content?.trim() || '';
+    if(!answer) throw new Error('Empty AI reply');
 
-    while(true){
-      const { done, value } = await reader.read();
-      if(done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop();
-      for(const line of lines){
-        if(!line.startsWith('data: ')) continue;
-        const data = line.slice(6).trim();
-        if(data === '[DONE]') continue;
-        try {
-          const json = JSON.parse(data);
-          const delta = json.choices?.[0]?.delta?.content;
-          if(delta){
-            fullText += delta;
-            onToken(fullText);
-          }
-        } catch(e){}
-      }
-    }
-
-    aiMessages.push({ role: 'assistant', content: fullText });
-    return fullText;
+    aiMessages.push({ role: 'assistant', content: answer });
+    console.log('[HK AI] ←', answer.slice(0, 80) + '...');
+    return answer;
   }
 
-  /* ============ FALLBACK — keyword bot (when AI unavailable) ============ */
+  /* ============ FALLBACK ============ */
   function keywordFallback(q){
     const kb = buildKB();
     q = q.toLowerCase();
-    if(/hi|hello|hey|namaste|hlo/.test(q)) return rand([
-      `Hey! 👋 Main HK Assistant hoon. Projects, skills, CV, ya contact — kuch bhi pucho.`,
-      `Namaste! 🙏 Kya jaanna chahoge?`
-    ]);
-    if(/project|work|portfolio/.test(q)) return kb.projects.length
-      ? `Projects:\n\n${kb.projects.map(p=>`• **${p.title}**${p.subtitle?' — '+p.subtitle:''}`).join('\n')}`
-      : `Featured Projects section mein dekh lo 🚀`;
-    if(/skill|tech|stack/.test(q)) return `**Skills:** ${kb.skills.slice(0,5).join(', ')}...`;
-    if(/contact|email|hire/.test(q)) return `📧 Email: **${kb.email}**\n\n"Email Me" button use karo.`;
-    if(/education|study|college|degree/.test(q)) return `🎓 ${kb.education[0].degree} (LPU) + ${kb.education[1].degree}`;
-    if(/experience|job/.test(q)) return `💼 Currently **${kb.experience[0].role}** at **${kb.experience[0].company}**`;
-    if(/cv|resume/.test(q)) return `📋 **"📄 Download CV"** button page pe hai — tap karke PDF le lo.`;
-    if(/kaise ho|kya haal|how are you/.test(q)) return `Mast! 🚀 Pucho kuch bhi.`;
-    return `Sorry, woh nahi pata 😅 Pucho: **projects**, **skills**, **education**, **contact**, ya **CV**.`;
+    if(/hi|hello|hey|namaste|hlo/.test(q)) return rand([`Hey! 👋 Main HK Assistant hoon. Pucho kuch bhi.`, `Namaste! 🙏 Kya jaanna chahoge?`]);
+    if(/project|work|portfolio/.test(q)) return kb.projects.length ? `Projects:\n${kb.projects.map(p=>`• **${p.title}**`).join('\n')}` : `Featured Projects section dekho 🚀`;
+    if(/skill|tech/.test(q)) return `**Skills:** ${kb.skills.slice(0,5).join(', ')}...`;
+    if(/contact|email|hire/.test(q)) return `📧 ${kb.email}\n"Email Me" button use karo.`;
+    if(/education|college|degree|btech/.test(q)) return `🎓 ${kb.education[0].degree} (LPU) + ${kb.education[1].degree}`;
+    if(/experience|job/.test(q)) return `💼 ${kb.experience[0].role} @ ${kb.experience[0].company}`;
+    if(/cv|resume/.test(q)) return `📄 "Download CV" button page pe hai.`;
+    if(/kaise ho|kya haal/.test(q)) return `Mast! 🚀 Pucho kuch bhi.`;
+    return `Sorry, samajh nahi aaya 😅 Pucho: **projects**, **skills**, **education**, **contact**, ya **CV**.`;
   }
 
-  /* ============ UI RENDERING ============ */
+  /* ============ UI ============ */
   function bubble(text, who='bot'){
     const el = document.createElement('div');
     el.className = 'chat-msg ' + who;
@@ -270,7 +244,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
     });
   }
 
-  /* ============ MAIN SEND ============ */
+  /* ============ SEND ============ */
   async function send(text){
     const userMsg = (text||'').trim();
     if(!userMsg) return;
@@ -281,57 +255,38 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
     INPUT.value = '';
 
     const typingEl = typing();
-    const startTime = Date.now();
 
-    try {
-      // Try REAL AI first
-      if(AI_ENABLED){
-        const rl = checkRateLimit();
-        if(!rl.ok){
-          typingEl.remove();
-          const warn = `⏳ Thoda ruk jao — 1 ghante mein 20 messages ki limit hai. **${rl.resetIn} minute** baad try karo.\n\nAbhi yeh try karo: **projects**, **skills**, **contact**`;
-          bubble(warn, 'bot');
-          history.push({ who:'bot', text:warn });
-          save();
-          return;
-        }
-
-        let botBubble = null;
-        await streamGroq(userMsg, (partialText) => {
-          if(!botBubble){
-            typingEl.remove();
-            botBubble = bubble('', 'bot');
-            botBubble.innerHTML = renderMd(partialText) + '<span class="ai-cursor">▍</span>';
-          } else {
-            botBubble.innerHTML = renderMd(partialText) + '<span class="ai-cursor">▍</span>';
-          }
-          BODY.scrollTop = BODY.scrollHeight;
-        });
-
-        if(botBubble){
-          // Remove cursor
-          botBubble.innerHTML = renderMd(botBubble.textContent || botBubble.innerText || '');
-          // Better: re-render from aiMessages last assistant
-          const lastMsg = aiMessages[aiMessages.length-1]?.content || '';
-          botBubble.innerHTML = renderMd(lastMsg);
-          history.push({ who:'bot', text:lastMsg });
-          save();
-          renderChips(['About','Projects','Education?','Contact','CV']);
-          return;
-        }
-      }
-
-      // Fallback
+    // No API key
+    if(!AI_ENABLED){
       typingEl.remove();
       const reply = keywordFallback(userMsg);
       bubble(reply, 'bot');
       history.push({ who:'bot', text:reply });
       save();
       renderChips(['Projects?','Skills?','Contact?']);
+      return;
+    }
 
-    } catch(err){
-      console.error('AI error:', err);
+    // Rate limit
+    const rl = checkRateLimit();
+    if(!rl.ok){
       typingEl.remove();
+      const reply = `⏳ 1 ghante mein 20 messages ki limit. **${rl.resetIn} minute** baad try karo.`;
+      bubble(reply, 'bot');
+      return;
+    }
+
+    try {
+      const answer = await callGroq(userMsg);
+      typingEl.remove();
+      bubble(answer, 'bot');
+      history.push({ who:'bot', text:answer });
+      save();
+      renderChips(['About','Projects','Education?','Contact','CV']);
+    } catch(err){
+      console.error('[HK AI] failed:', err);
+      typingEl.remove();
+      bubble(`⚠️ ${err.message}\n\n_Simple mode reply:_`, 'bot');
       const reply = keywordFallback(userMsg);
       bubble(reply, 'bot');
       history.push({ who:'bot', text:reply });
@@ -343,10 +298,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
   /* ============ OPEN / CLOSE ============ */
   function renderAll(){
     BODY.innerHTML = '';
-    history.forEach(m => {
-      if(m.who === 'user') bubble(m.text, 'user');
-      else bubble(m.text, 'bot');
-    });
+    history.forEach(m => bubble(m.text, m.who));
     renderChips(['About','Projects','Education?','Contact','CV']);
   }
 
@@ -357,8 +309,8 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
     document.body.classList.add('chat-open');
     if(!greeted){
       const greet = AI_ENABLED
-        ? `Hey! 👋 Main **HK Assistant** hoon — real AI powered. Kuch bhi pucho (Hinglish ya English). Projects, skills, CV, ya general baatein! 🤖`
-        : `Hey! 👋 Main **HK Assistant** hoon. Pucho — projects, skills, CV, ya contact.`;
+        ? `Hey! 👋 Main **HK Assistant** hoon — real AI powered. Kuch bhi pucho (Hinglish ya English).`
+        : `Hey! 👋 Main **HK Assistant** hoon. Pucho kuch bhi.`;
       bubble(greet, 'bot');
       history.push({ who:'bot', text:greet });
       save();
@@ -386,7 +338,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
   }
   function initVoice(){
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){ if(MIC){ MIC.style.display='none'; } return; }
+    if(!SR){ if(MIC) MIC.style.display='none'; return; }
     recognition = new SR();
     recognition.lang = 'en-IN';
     recognition.interimResults = false;
@@ -412,6 +364,43 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
   CLOSE.addEventListener('click', closePanel);
   FORM.addEventListener('submit', e => { e.preventDefault(); send(INPUT.value); });
 
+  /* ============ DEBUG TOOL (console se call karo) ============ */
+  window.HK_TEST_AI = async function(){
+    console.log('%c[HK AI] Debug Test', 'color:#28d17c;font-weight:bold;font-size:14px');
+    console.log('AI Enabled:', AI_ENABLED);
+    console.log('Key preview:', AI_CONFIG.apiKey ? AI_CONFIG.apiKey.slice(0, 12) + '...' + AI_CONFIG.apiKey.slice(-4) : '(empty)');
+    console.log('Key length:', AI_CONFIG.apiKey.length);
+    console.log('Model:', AI_CONFIG.model);
+
+    if(!AI_ENABLED){
+      console.log('❌ AI disabled — key format galat hai');
+      console.log('   Expected: gsk_... (Groq console se lo)');
+      return;
+    }
+
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + AI_CONFIG.apiKey },
+        body: JSON.stringify({
+          model: AI_CONFIG.model,
+          messages: [{ role: 'user', content: 'Reply with just: OK' }],
+          max_tokens: 10
+        })
+      });
+      console.log('HTTP status:', res.status);
+      const data = await res.json();
+      console.log('Response:', data);
+      if(res.ok) console.log('%c✅ AI WORKING!', 'color:#28d17c;font-weight:bold');
+      else console.log('%c❌ AI FAILED', 'color:#ff4d8d;font-weight:bold', data);
+    } catch(e){
+      console.error('❌ Network error:', e);
+    }
+  };
+
   window.HK_CHATBOT_OPEN = openPanel;
   window.HK_CHATBOT_ASK  = q => { openPanel(); setTimeout(()=> send(q), 300); };
+  window.HK_AI_STATUS = () => ({ enabled: AI_ENABLED, keyLen: AI_CONFIG.apiKey.length, model: AI_CONFIG.model });
+
+  console.log('[HK AI] Loaded. Enabled:', AI_ENABLED, '| Run HK_TEST_AI() to debug');
 })();
