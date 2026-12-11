@@ -4,12 +4,100 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#07111f">
-  <meta name="description" content="Harekrishna Patel - Personal Social Bio">
-  <title>Harekrishna Patel | Link in Bio</title>
+
+  <!-- ===== SEO ===== -->
+  <title>Harekrishna Patel — Web Creator & Inventory Professional</title>
+  <meta name="description" content="Harekrishna Patel — Web Creator, Tech Enthusiast & Inventory Professional. Explore projects, skills, and connect.">
+  <link rel="canonical" href="https://harekrishna-9.github.io/Bio/">
+
+  <!-- ===== Open Graph ===== -->
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="Harekrishna Patel — Web Creator & Inventory Professional">
+  <meta property="og:description" content="Web creator, tech enthusiast & inventory professional. Explore my projects and connect.">
+  <meta property="og:url" content="https://harekrishna-9.github.io/Bio/">
+  <meta property="og:image" content="https://harekrishna-9.github.io/Bio/profile.jpeg">
+  <meta property="og:site_name" content="Harekrishna Patel">
+
+  <!-- ===== Twitter Card ===== -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Harekrishna Patel — Web Creator & Inventory Professional">
+  <meta name="twitter:description" content="Web creator, tech enthusiast & inventory professional.">
+  <meta name="twitter:image" content="https://harekrishna-9.github.io/Bio/profile.jpeg">
+
+  <!-- ===== Structured Data ===== -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Harekrishna Patel",
+    "url": "https://harekrishna-9.github.io/Bio/",
+    "image": "https://harekrishna-9.github.io/Bio/profile.jpeg",
+    "jobTitle": "Web Creator & Inventory Professional",
+    "email": "pharekrishna09@gmail.com",
+    "address": { "@type": "PostalAddress", "addressCountry": "IN" },
+    "knowsAbout": ["HTML","CSS","JavaScript","Supabase","Inventory Management","MS Excel"]
+  }
+  </script>
+
+  <!-- ===== Fonts ===== -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- ===== Base styles ===== -->
   <link rel="stylesheet" href="style.css">
+
+  <!-- ===== v5 Enhancements (inline) ===== -->
+  <style>
+    /* Value line */
+    .value-line{max-width:440px;margin:12px auto 0;font-size:12px;line-height:1.55;color:var(--muted)}
+
+    /* Micro-interactions */
+    .primary-btn,.secondary-btn,.icon-btn,.music-btn,.stats-card button,.project-card,.social-grid a{
+      transition:transform .2s ease, box-shadow .25s ease, border-color .25s ease, background .25s ease
+    }
+    .primary-btn:hover,.secondary-btn:hover,.icon-btn:hover,.music-btn:hover,.stats-card button:hover{
+      transform:translateY(-2px);
+      box-shadow:0 10px 24px rgba(0,0,0,.22)
+    }
+    .primary-btn:active,.secondary-btn:active,.icon-btn:active{transform:translateY(0) scale(.97)}
+
+    /* Scroll reveal */
+    .reveal{opacity:0;transform:translateY(22px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+    .reveal.in{opacity:1;transform:none}
+
+    /* Music disc spin while playing */
+    .music-card.playing .disc{animation:hk-spin 6s linear infinite}
+    @keyframes hk-spin{to{transform:rotate(360deg)}}
+
+    /* Mobile sticky CTA */
+    .mobile-cta{display:none}
+    @media(max-width:520px){
+      .mobile-cta{
+        display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;
+        position:fixed;left:8px;right:8px;bottom:8px;padding:8px;
+        border-radius:18px;background:rgba(15,25,43,.92);
+        backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+        border:1px solid var(--line);
+        z-index:80;box-shadow:0 12px 30px rgba(0,0,0,.4)
+      }
+      .mobile-cta a,.mobile-cta button{
+        display:grid;place-items:center;padding:11px 6px;border-radius:12px;
+        border:0;background:rgba(255,255,255,.06);color:var(--text);
+        text-decoration:none;font-size:11px;font-weight:700;cursor:pointer;
+        font-family:inherit
+      }
+      .mobile-cta a:first-child{background:linear-gradient(135deg,var(--green),#20b9a2);color:#04110b}
+      .shell{padding-bottom:92px}
+      .toast{bottom:96px}
+    }
+
+    /* Reduced motion */
+    @media(prefers-reduced-motion:reduce){
+      .reveal{opacity:1;transform:none;transition:none}
+      .music-card.playing .disc{animation:none}
+    }
+  </style>
 </head>
 <body>
   <div class="bg-orb orb-a"></div>
@@ -34,6 +122,7 @@
 
       <h1>Harekrishna Patel <span class="verify">✓</span></h1>
       <p class="tagline" id="publicProfession">Web Creator • Tech Enthusiast • Inventory Professional</p>
+      <p class="value-line">Turning ideas into clean, working web experiences — backed by real inventory &amp; operations experience.</p>
 
       <div class="meta-row">
         <span>📍 India</span>
@@ -60,7 +149,7 @@
       <div class="highlight-strip" id="highlightStrip"></div>
     </section>
 
-    <section class="section">
+    <section class="section" id="projects">
       <div class="section-head"><h2>Featured Projects</h2><span>My work</span></div>
       <div class="project-grid" id="projectGrid"></div>
     </section>
@@ -72,7 +161,7 @@
 
     <section class="section card about-card">
       <div class="section-head"><h2>About Me</h2><span>Profile</span></div>
-      <p>I’m <b>Harekrishna Patel</b>, a technology-focused learner with experience in inventory & stock management and a strong interest in building practical digital products and web experiences.</p>
+      <p>I’m <b>Harekrishna Patel</b>, a technology-focused learner with experience in inventory &amp; stock management and a strong interest in building practical digital products and web experiences.</p>
       <div class="skills">
         <span>HTML</span><span>CSS</span><span>JavaScript</span><span>Supabase</span>
         <span>GitHub Pages</span><span>MS Excel</span><span>Data Handling</span><span>Inventory</span>
@@ -83,9 +172,9 @@
       <div class="section-head"><h2>Professional</h2><span>Snapshot</span></div>
       <div class="info-grid">
         <article><span>🎓</span><b>Education</b><small>B.Sc. Zoology (Honours)</small></article>
-        <article><span>📦</span><b>Experience</b><small>Stock & Inventory Operations</small></article>
-        <article><span>🧑‍💻</span><b>Web Projects</b><small>Practical tools & websites</small></article>
-        <article><span>✨</span><b>Interests</b><small>Tech, design & automation</small></article>
+        <article><span>📦</span><b>Experience</b><small>Stock &amp; Inventory Operations</small></article>
+        <article><span>🧑‍💻</span><b>Web Projects</b><small>Practical tools &amp; websites</small></article>
+        <article><span>✨</span><b>Interests</b><small>Tech, design &amp; automation</small></article>
       </div>
     </section>
 
@@ -133,6 +222,13 @@
     </footer>
   </main>
 
+  <!-- ===== Mobile sticky CTA ===== -->
+  <div class="mobile-cta" id="mobileCta">
+    <a href="mailto:pharekrishna09@gmail.com" data-track="Email-mobile">✉ Email</a>
+    <button id="mobileShareBtn">↗ Share</button>
+    <a href="#projects">📁 Projects</a>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <div class="story-modal" id="storyModal">
@@ -158,8 +254,72 @@
     </div>
   </div>
 
+  <!-- ===== Original scripts ===== -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="app.js"></script>
+
+  <!-- ===== v5 Enhancements JS ===== -->
+  <script>
+    /* Scroll reveal (safe — skips if IntersectionObserver missing) */
+    (function(){
+      const els = document.querySelectorAll('main > section, main > footer');
+      if(!('IntersectionObserver' in window)) return;
+
+      const io = new IntersectionObserver((entries)=>{
+        entries.forEach(en=>{
+          if(en.isIntersecting){
+            en.target.classList.add('in');
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold:.08, rootMargin:'0px 0px -40px 0px' });
+
+      els.forEach(e=>{
+        const rect = e.getBoundingClientRect();
+        const inView = rect.top < window.innerHeight - 40 && rect.bottom > 0;
+        if(inView){
+          e.classList.add('reveal','in');       // above-the-fold → no flash
+        } else {
+          e.classList.add('reveal');
+          io.observe(e);
+        }
+      });
+    })();
+
+    /* Music disc rotation sync */
+    (function(){
+      const audio = document.getElementById('audio');
+      const card  = document.getElementById('musicCard');
+      if(!audio || !card) return;
+      audio.addEventListener('play',  ()=>card.classList.add('playing'));
+      audio.addEventListener('pause', ()=>card.classList.remove('playing'));
+      audio.addEventListener('ended', ()=>card.classList.remove('playing'));
+    })();
+
+    /* Mobile share button → reuse existing shareProfile() */
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const btn = document.getElementById('mobileShareBtn');
+      if(!btn) return;
+      btn.addEventListener('click', ()=>{
+        if(typeof shareProfile === 'function') shareProfile();
+        else { try{ navigator.clipboard.writeText(location.href); }catch(e){} }
+      });
+    });
+
+    /* Auto lazy-load images inserted by app.js */
+    (function(){
+      const tag = img => {
+        if(!img.hasAttribute('loading'))  img.setAttribute('loading','lazy');
+        if(!img.hasAttribute('decoding')) img.setAttribute('decoding','async');
+      };
+      new MutationObserver(muts=>{
+        muts.forEach(m=>m.addedNodes.forEach(n=>{
+          if(n.nodeName === 'IMG') tag(n);
+          else if(n.querySelectorAll) n.querySelectorAll('img').forEach(tag);
+        }));
+      }).observe(document.body, { childList:true, subtree:true });
+    })();
+  </script>
 </body>
 </html>
