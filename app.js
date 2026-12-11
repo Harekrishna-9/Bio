@@ -341,3 +341,43 @@ const next=$("#musicNextBtn"); if(next) next.onclick=()=>{if(!playlist.length)re
 
 $("#year").textContent=new Date().getFullYear();
 loadAll();
+/* ===== BATCH 4: Scroll Bar & 3D Tilt ===== */
+(function() {
+  // 1. Scroll Progress Bar Logic
+  window.addEventListener('scroll', () => {
+    const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+    const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    const scrolled = (winScroll / height) * 100;
+    const progress = document.getElementById('scrollProgress');
+    if (progress) progress.style.width = scrolled + '%';
+  });
+
+  // 2. 3D Tilt Effect Logic
+  // Sirf desktop/mouse devices par chalega, mobile par nahi
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    const tiltCards = document.querySelectorAll('.project-card, .timeline-content, .social-grid a, .stats-card');
+    
+    tiltCards.forEach(card => {
+      card.classList.add('tilt-card');
+      
+      card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        
+        // Max 10 degree ka tilt
+        const rotateX = ((y - centerY) / centerY) * -10; 
+        const rotateY = ((x - centerX) / centerX) * 10;
+        
+        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+      });
+
+      card.addEventListener('mouseleave', () => {
+        card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+      });
+    });
+  }
+})();
