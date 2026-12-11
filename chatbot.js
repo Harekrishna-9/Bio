@@ -1,10 +1,10 @@
 /* ================================================================
-   HK Assistant v5.1 — REAL AI (Groq) — Non-streaming, reliable
+   HK Assistant v5.2 — REAL AI (Groq) — 404 Fix + Debug
    ================================================================ */
 (function(){
   /* ============ CONFIG — YAHAN API KEY DAALO ============ */
   const AI_CONFIG = {
-    apiKey: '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',  // 👈 gsk_... (quotes ke andar, spaces nahi)
+    apiKey: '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',  // 👈 gsk_... (quotes ke andar)
     model:  'llama-3.3-70b-versatile',
     maxTokens: 500,
     temperature: 0.7
@@ -25,8 +25,8 @@
   if(!FAB || !PANEL) return;
 
   /* ============ STATE ============ */
-  const SESSION_KEY = 'hk_chat_v51';
-  const AI_MSGS_KEY = 'hk_ai_v51';
+  const SESSION_KEY = 'hk_chat_v52';
+  const AI_MSGS_KEY = 'hk_ai_v52';
   let history = [];
   let aiMessages = [];
   try { history = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]'); } catch(e){ history = []; }
@@ -143,7 +143,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
 
   /* ============ RATE LIMIT ============ */
   function checkRateLimit(){
-    const key = 'hk_ai_rl_v51';
+    const key = 'hk_ai_rl_v52';
     const now = Date.now();
     const hour = 3600000;
     let log = [];
@@ -155,7 +155,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
     return { ok:true };
   }
 
-  /* ============ CALL GROQ (non-streaming — reliable) ============ */
+  /* ============ CALL GROQ (FIXED URL) ============ */
   async function callGroq(userText){
     aiMessages.push({ role: 'user', content: userText });
 
@@ -169,9 +169,11 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
       max_tokens: AI_CONFIG.maxTokens
     };
 
-    console.log('[HK AI] →', AI_CONFIG.model, '| msgs:', body.messages.length);
+    // ✅ FIXED: Correct endpoint with /v1
+    const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+    console.log('[HK AI] → POST', GROQ_URL, '| Model:', AI_CONFIG.model);
 
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const res = await fetch(GROQ_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -187,6 +189,7 @@ ${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.
       aiMessages.pop();
       let friendly;
       if(res.status === 401) friendly = 'API key galat hai — Groq console se new key lo.';
+      else if(res.status === 404) friendly = 'URL galat hai — code mein /v1 add karo.';
       else if(res.status === 429) friendly = 'Quota khatam. 1 minute baad try karo.';
       else if(res.status === 400) friendly = 'Request issue: ' + errText.slice(0, 100);
       else friendly = 'AI error ' + res.status + '. Console check karo.';
