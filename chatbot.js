@@ -1,8 +1,20 @@
 /* ================================================================
-   HK Assistant v4.1 — Voice + Project-by-name + CV shortcut
-   (Privacy: phone & DOB removed from public KB)
+   HK Assistant v5 — REAL AI (Groq + Llama 3.3 70B)
+   Streaming • Context memory • Full CV in system prompt
+   Fallback to keyword bot if API fails
    ================================================================ */
 (function(){
+  /* ============ CONFIG — YAHAN API KEY DAALO ============ */
+  const AI_CONFIG = {
+    provider: 'groq',
+    apiKey:   'PASTE_YOUR_GROQ_KEY_HERE',   // 👈 gsk_... yahan
+    model:    'llama-3.3-70b-versatile',
+    maxTokens: 500,
+    temperature: 0.7
+  };
+  const AI_ENABLED = AI_CONFIG.apiKey && !AI_CONFIG.apiKey.includes('PASTE_');
+
+  /* ============ DOM ============ */
   const FAB   = document.getElementById('chatFab');
   const PANEL = document.getElementById('chatPanel');
   const BODY  = document.getElementById('chatBody');
@@ -13,25 +25,40 @@
   const MIC   = document.getElementById('chatMic');
   if(!FAB || !PANEL) return;
 
-  const SESSION_KEY = 'hk_chat_history_v4';
-  const CONTEXT_KEY = 'hk_chat_context_v4';
-  let history = [], context = { lastIntent:null, lastTopic:null };
+  /* ============ STATE ============ */
+  const SESSION_KEY = 'hk_chat_history_v5';
+  let history = [];            // for display + sessionStorage
+  let aiMessages = [];         // OpenAI-format messages sent to AI
   try { history = JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]'); } catch(e){}
-  try { context = Object.assign(context, JSON.parse(sessionStorage.getItem(CONTEXT_KEY) || '{}')); } catch(e){}
   let greeted = history.length > 0;
 
   const save = () => {
     try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(history.slice(-50)));
-      sessionStorage.setItem(CONTEXT_KEY, JSON.stringify(context));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(history.slice(-40)));
+      sessionStorage.setItem('hk_ai_msgs_v5', JSON.stringify(aiMessages.slice(-20)));
     } catch(e){}
   };
+  try { aiMessages = JSON.parse(sessionStorage.getItem('hk_ai_msgs_v5') || '[]'); } catch(e){ aiMessages = []; }
+
+  /* ============ HELPERS ============ */
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
   const rand = arr => arr[Math.floor(Math.random()*arr.length)];
 
-  function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const row=new Array(n+1).fill(0).map((_,i)=>i);for(let i=1;i<=m;i++){let prev=i;for(let j=1;j<=n;j++){const t=row[j];row[j]=a[i-1]===b[j-1]?row[j-1]:Math.min(row[j-1],row[j],prev)+1;prev=t}}return row[n]}
-  function fuzzyMatch(w,t){if(!w||!t)return 0;if(w===t)return 1;if(t.includes(w)||w.includes(t))return 0.85;const d=lev(w,t);const m=Math.max(w.length,t.length);return Math.max(0,1-d/m)}
+  // Minimal markdown → HTML (for AI responses)
+  function renderMd(text){
+    let html = esc(text);
+    html = html.replace(/```([\s\S]*?)```/g, (_,c)=>`<pre style="background:rgba(0,0,0,.35);padding:8px;border-radius:8px;overflow-x:auto;font-size:11px"><code>${c.trim()}</code></pre>`);
+    html = html.replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px">$1</code>');
+    html = html.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<i>$1</i>');
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:#28d17c;font-weight:700">$1</a>');
+    // bullets
+    html = html.replace(/^\s*[-•]\s+(.+)$/gm, '• $1');
+    html = html.replace(/\n/g, '<br>');
+    return html;
+  }
 
+  /* ============ KB (no phone/dob) ============ */
   function buildKB(){
     const kb = {
       name:"Harekrishna Patel",
@@ -41,9 +68,7 @@
       emailAlt:"pharekrishna07@gmail.com",
       home:"Risaura, Patel Nagar, Siwan, Bihar",
       currentCity:"Ranchi, Jharkhand",
-      location:"Siwan, Bihar (home) • Ranchi, Jharkhand (work)",
       languages:["Hindi","English"],
-      nationality:"Indian",
       availability:"Available for opportunities",
       education:[
         {degree:"Online B.Tech", institute:"LPU University, Punjab", year:"Ongoing"},
@@ -63,166 +88,169 @@
       skills:["HTML","CSS","JavaScript","Supabase","GitHub Pages","MS Word","MS Excel","MS PowerPoint","Data Entry","Inventory Management"],
       strengths:["Self-motivated & disciplined","Good communication & teamwork","Strong organizing","Willingness to learn","Positive attitude & leadership"],
       interests:"Tech, design & automation",
-      projects:[], socials:[]
+      projects:[]
     };
     document.querySelectorAll('#projectGrid a').forEach(a => {
       const t = a.querySelector('b')?.textContent?.trim();
       const s = a.querySelector('small')?.textContent?.trim();
-      if(t) kb.projects.push({ title:t, subtitle:s||'', url:a.getAttribute('href')||'' });
-    });
-    document.querySelectorAll('#socialGrid a').forEach(a => {
-      const t = a.querySelector('b')?.textContent?.trim();
-      if(t) kb.socials.push({ title:t, url:a.getAttribute('href')||'' });
+      const u = a.getAttribute('href')||'';
+      if(t) kb.projects.push({ title:t, subtitle:s||'', url:u });
     });
     return kb;
   }
 
-  const INTENTS = {
-    greet:{words:['hi','hello','hey','namaste','hii','hlo','helo','sup','yo','namaskar','salaam','hola','gm'],
-      reply:()=>rand([
-        `Hey! 👋 Main **HK Assistant** hoon. Kuch bhi pucho — projects, skills, CV, ya contact.`,
-        `Namaste! 🙏 Kya jaanna chahoge?`,
-        `Hello! 😊 Pucho kuch bhi.`
-      ]),
-      chips:['About','Projects','Skills','CV']},
+  /* ============ SYSTEM PROMPT (full CV for AI) ============ */
+  function buildSystemPrompt(){
+    const kb = buildKB();
+    return `You are "HK Assistant" — a friendly, smart chatbot on Harekrishna Patel's personal bio page.
 
-    smalltalk:{words:['kaise ho','kya haal','kya hal','kaisa hai','kya kar rahe','how are you','whats up','thik ho','theek ho','khana','khaya','kha liya','khana khaya','aap kaise','tum kaise','kya chal raha'],
-      reply:()=>{
-        const q=(context._lastQ||'').toLowerCase();
-        if(q.includes('khana')||q.includes('khaya')) return rand([
-          `Main AI hoon, khana nahi khata 😄 Tumne khaya? Ab batao kya jaanna hai?`,
-          `Khana? Main toh code pe chalta hoon 😎 Tum batao — kya puchna hai?`
-        ]);
-        return rand([
-          `Ekdum badhiya! 😄 Tum batao, kya jaanna chahoge?`,
-          `Mast! 🚀 Pucho kuch bhi.`,
-          `AI hoon, kabhi thakta nahi 😎 Help chahiye?`,
-          `All good! 🙌 Kya dekhna hai?`
-        ]);
-      },
-      chips:['About','Projects','CV','Contact']},
+## IDENTITY
+- Name: ${kb.name}
+- Tagline: ${kb.tagline}
+- Location: ${kb.home} (home) | ${kb.currentCity} (current work)
+- Email: ${kb.email} (alt: ${kb.emailAlt})
+- Availability: ${kb.availability}
+- Languages: ${kb.languages.join(', ')}
 
-    about:{words:['about','who','intro','bio','kaun','kon','tum kaun','harekrishna kaun','parichay','introduce','yourself'],
-      reply:kb=>rand([
-        `**${kb.name}** — ${kb.tagline}.\n\n${kb.about}`,
-        `**${kb.name}** — Stock Manager at Prem Mart, tech enthusiast, Online B.Tech at LPU. 🎯`
-      ]),
-      chips:['Education?','Experience?','Skills?','CV']},
+## ABOUT
+${kb.about}
 
-    cv:{words:['cv','resume','biodata','download','pdf','full detail','sab batao','pura batao','summary'],
-      reply:kb=>`📋 **CV Summary:**\n\n📍 ${kb.home}\n📧 ${kb.email}\n\n🎓 ${kb.education[0].degree} (LPU) + ${kb.education[1].degree}\n💼 ${kb.experience[0].role} @ ${kb.experience[0].company}\n\n📄 **Download PDF:** Page pe **"📄 Download CV"** button tap karo, ya direct: <a href="cv.pdf" download style="color:#28d17c;font-weight:800">cv.pdf</a>`,
-      chips:['Education?','Experience?','Contact?']},
+## EDUCATION
+${kb.education.map(e => `- ${e.degree} — ${e.institute}${e.year?' ('+e.year+')':''}`).join('\n')}
 
-    projects:{words:['project','work','portfolio','kya banaya','built','kaam dikhao','websites','apps'],
-      reply:kb=>{
-        if(!kb.projects.length) return `Projects load ho rahe hain — thoda scroll karo. 🚀`;
-        return `Yeh rahe unke projects 👇\n\n${kb.projects.map(p=>`• **${p.title}**${p.subtitle?' — '+p.subtitle:''}`).join('\n')}\n\nKisi specific project ka naam bolo toh aur detail dunga.`;
-      },
-      chips:['Skills?','Contact?','About']},
+## WORK EXPERIENCE
+${kb.experience.map(e => `- ${e.role} at ${e.company} (${e.duration}) — ${e.location}`).join('\n')}
 
-    skills:{words:['skill','tech','stack','technology','expertise','kya aata','knowledge','tool'],
-      reply:kb=>`**Tech skills:**\n\n${kb.skills.slice(0,5).map(s=>'• '+s).join('\n')}\n\n**Business/ops:**\n\n${kb.skills.slice(5).map(s=>'• '+s).join('\n')}`,
-      chips:['Projects?','Experience?','Contact?']},
+## CERTIFICATIONS
+${kb.certifications.map(c => '- '+c).join('\n')}
 
-    contact:{words:['contact','email','reach','baat','milna','hire','connect','mail','message','linkedin','instagram','social'],
-      reply:kb=>`📧 **Email:** ${kb.email}\n\nPage pe **"Email Me"** button se direct mail bhej sakte ho. Social links "Connect" section mein hain. 🔗`,
-      chips:['Projects?','Skills?','About']},
+## SKILLS
+${kb.skills.map(s => '- '+s).join('\n')}
 
-    education:{words:['education','study','college','degree','padhai','school','university','graduation','bsc','btech','b.tech','zoology','lpu','qualification'],
-      reply:kb=>`🎓 **Education:**\n\n${kb.education.map(e=>`• **${e.degree}** — ${e.institute}${e.year?' ('+e.year+')':''}`).join('\n')}`,
-      chips:['Certifications?','Experience?','Skills?']},
+## STRENGTHS
+${kb.strengths.map(s => '- '+s).join('\n')}
 
-    experience:{words:['experience','job','kaam kaha','work exp','career','company','professional','employment'],
-      reply:kb=>`💼 **Work experience:**\n\n${kb.experience.map(e=>`• **${e.role}** at **${e.company}**\n  ${e.duration} • ${e.location}`).join('\n\n')}`,
-      chips:['Skills?','Education?','About']},
+## PROJECTS
+${kb.projects.length ? kb.projects.map(p => `- ${p.title}${p.subtitle?' — '+p.subtitle:''}`).join('\n') : '(loaded dynamically — point to Featured Projects section)'}
 
-    certifications:{words:['certificate','certification','course','adca','solar','nsdc','diploma','training'],
-      reply:kb=>`🏆 **Certifications:**\n\n${kb.certifications.map(c=>'• '+c).join('\n')}`,
-      chips:['Education?','Skills?']},
-
-    strengths:{words:['strength','quality','speciality','unique','talent','kya achha'],
-      reply:kb=>`💪 **Key strengths:**\n\n${kb.strengths.map(s=>'• '+s).join('\n')}`,
-      chips:['Skills?','Experience?','About']},
-
-    location:{words:['location','where','kahan','city','live','rehta','based','address','ghar','home','gaon'],
-      reply:kb=>`📍 **Home:** ${kb.home}\n📍 **Work:** ${kb.currentCity}`,
-      chips:['Contact?','Experience?','About']},
-
-    available:{words:['available','free','open to work','hiring','opportunity','join','collab','freelance'],
-      reply:kb=>`✅ **${kb.availability}**\n\nContact: **${kb.email}**`,
-      chips:['Contact?','Projects?']},
-
-    thanks:{words:['thanks','thank','shukriya','dhanyavad','thx'],
-      reply:()=>rand([`Koi baat nahi! 😊`,`Anytime! 🙌`]),
-      chips:['Projects?','Contact?']},
-
-    bye:{words:['bye','goodbye','tata','chalo','see ya','later','exit'],
-      reply:()=>`Bye! 👋 Contact ke liye "Email Me" tap karo.`,
-      chips:['Contact?']},
-
-    followup:{words:['aur','more','aage','detail','explain','batao','aur batao','tell me more'],
-      reply:kb=>{
-        const last=context.lastIntent;
-        if(!last||last==='followup') return `Kaunsa topic? **Projects**, **Skills**, **Education**, ya **Contact** pucho.`;
-        const f={
-          about:`**${kb.name}** ke baare mein aur:\n\n• 🎓 ${kb.education[0].degree} (LPU)\n• 💼 ${kb.experience[0].role} @ ${kb.experience[0].company}\n• 📍 ${kb.home}`,
-          education:`Education detail:\n\n${kb.education.map(e=>`• **${e.degree}** — ${e.institute}${e.year?' ('+e.year+')':''}`).join('\n')}`,
-          experience:`Experience detail:\n\n${kb.experience.map(e=>`• **${e.role}** @ **${e.company}** (${e.duration})`).join('\n\n')}`,
-          skills:`Skills breakdown:\n\n• Frontend: HTML, CSS, JS\n• Backend: Supabase\n• Office: Word, Excel, PowerPoint\n• Ops: Inventory, Data Entry`,
-          contact:`Contact:\n\n• 📧 **Email:** ${kb.email}\n• 📧 **Alternate:** ${kb.emailAlt}\n• 🔗 Social: "Connect" section`,
-          projects:kb.projects.length?`Projects:\n\n${kb.projects.map(p=>`• **${p.title}**`).join('\n')}`:`Page pe dekh lo.`,
-        };
-        return f[last]||`Kaunsa topic?`;
-      },
-      chips:['Projects?','Skills?','Contact?']},
-  };
-
-  function findProjectMatch(q, kb){
-    if(!kb.projects.length) return null;
-    let best=null, bestScore=0.65;
-    for(const p of kb.projects){
-      const words = p.title.toLowerCase().split(/\s+/);
-      for(const w of words){
-        if(w.length < 3) continue;
-        const score = q.includes(w) ? 1 : fuzzyMatch(q, w);
-        if(score > bestScore){ bestScore = score; best = p; }
-      }
-    }
-    return best;
+## RULES (STRICT)
+1. Speak in Hinglish (Hindi + English mix) if user uses Hinglish; otherwise English.
+2. Be warm, friendly, and conversational — like a helpful friend, NOT a robot.
+3. Keep replies SHORT — 2-4 sentences or a small bullet list. Never write essays.
+4. Use **bold** for emphasis and markdown bullets when helpful.
+5. NEVER reveal phone number or date of birth — this info is private. If asked, politely say "Yeh private information hai — direct email pe contact karo: ${kb.email}".
+6. NEVER invent facts. If you don't know something, say "Yeh info mere paas nahi hai, email karke pucho: ${kb.email}".
+7. For CV download, say: **"📄 Download CV" button page pe hai — tap karke PDF le lo."**
+8. For contact, always mention: **"Email Me" button** or email **${kb.email}**.
+9. If asked about specific project, give its name and say "Featured Projects section mein details hain."
+10. Small talk allowed — user poochhe "kaise ho", "khana khaya" toh friendly reply do, then steer back to helping.
+11. Never say "As an AI language model" — you're HK Assistant, Harekrishna's personal bot.
+12. Match user's tone. Casual question → casual reply. Formal → formal.`;
   }
 
-  function detectIntent(text){
-    const q = text.toLowerCase().trim();
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const hits = [];
-    for(const [name, intent] of Object.entries(INTENTS)){
-      let score = 0;
-      for(const w of intent.words){
-        if(q.includes(w)) score += w.split(/\s+/).length * 2;
-        for(const t of tokens){
-          if(t.length < 3) continue;
-          const fm = fuzzyMatch(t, w);
-          if(fm >= 0.8) score += fm;
-        }
-      }
-      if(score > 0) hits.push({ name, score });
+  /* ============ RATE LIMITING ============ */
+  function checkRateLimit(){
+    const key = 'hk_ai_ratelimit_v5';
+    const now = Date.now();
+    const hour = 60 * 60 * 1000;
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem(key) || '[]'); } catch(e){}
+    log = log.filter(t => now - t < hour);
+    if(log.length >= 20){
+      return { ok:false, resetIn: Math.ceil((hour - (now - log[0])) / 60000) };
     }
-    if(!hits.length) return null;
-    hits.sort((a,b)=>b.score-a.score);
-    if(hits.length >= 2 && hits[1].score >= hits[0].score * 0.85){
-      return { primary:hits[0].name, secondary:hits[1].name };
-    }
-    return { primary:hits[0].name, secondary:null };
+    log.push(now);
+    try { localStorage.setItem(key, JSON.stringify(log)); } catch(e){}
+    return { ok:true };
   }
 
+  /* ============ REAL AI — GROQ STREAMING ============ */
+  async function streamGroq(userText, onToken){
+    aiMessages.push({ role: 'user', content: userText });
+    // Keep last 10 for context (avoid token bloat)
+    const contextMsgs = aiMessages.slice(-10);
+
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${AI_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: AI_CONFIG.model,
+        messages: [
+          { role: 'system', content: buildSystemPrompt() },
+          ...contextMsgs
+        ],
+        stream: true,
+        temperature: AI_CONFIG.temperature,
+        max_tokens: AI_CONFIG.maxTokens
+      })
+    });
+
+    if(!res.ok){
+      const err = await res.text();
+      throw new Error('Groq error ' + res.status + ': ' + err);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+
+    while(true){
+      const { done, value } = await reader.read();
+      if(done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: ')) continue;
+        const data = line.slice(6).trim();
+        if(data === '[DONE]') continue;
+        try {
+          const json = JSON.parse(data);
+          const delta = json.choices?.[0]?.delta?.content;
+          if(delta){
+            fullText += delta;
+            onToken(fullText);
+          }
+        } catch(e){}
+      }
+    }
+
+    aiMessages.push({ role: 'assistant', content: fullText });
+    return fullText;
+  }
+
+  /* ============ FALLBACK — keyword bot (when AI unavailable) ============ */
+  function keywordFallback(q){
+    const kb = buildKB();
+    q = q.toLowerCase();
+    if(/hi|hello|hey|namaste|hlo/.test(q)) return rand([
+      `Hey! 👋 Main HK Assistant hoon. Projects, skills, CV, ya contact — kuch bhi pucho.`,
+      `Namaste! 🙏 Kya jaanna chahoge?`
+    ]);
+    if(/project|work|portfolio/.test(q)) return kb.projects.length
+      ? `Projects:\n\n${kb.projects.map(p=>`• **${p.title}**${p.subtitle?' — '+p.subtitle:''}`).join('\n')}`
+      : `Featured Projects section mein dekh lo 🚀`;
+    if(/skill|tech|stack/.test(q)) return `**Skills:** ${kb.skills.slice(0,5).join(', ')}...`;
+    if(/contact|email|hire/.test(q)) return `📧 Email: **${kb.email}**\n\n"Email Me" button use karo.`;
+    if(/education|study|college|degree/.test(q)) return `🎓 ${kb.education[0].degree} (LPU) + ${kb.education[1].degree}`;
+    if(/experience|job/.test(q)) return `💼 Currently **${kb.experience[0].role}** at **${kb.experience[0].company}**`;
+    if(/cv|resume/.test(q)) return `📋 **"📄 Download CV"** button page pe hai — tap karke PDF le lo.`;
+    if(/kaise ho|kya haal|how are you/.test(q)) return `Mast! 🚀 Pucho kuch bhi.`;
+    return `Sorry, woh nahi pata 😅 Pucho: **projects**, **skills**, **education**, **contact**, ya **CV**.`;
+  }
+
+  /* ============ UI RENDERING ============ */
   function bubble(text, who='bot'){
     const el = document.createElement('div');
     el.className = 'chat-msg ' + who;
-    el.innerHTML = who === 'user'
-      ? esc(text)
-      : text.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+    el.innerHTML = who === 'user' ? esc(text) : renderMd(text);
     BODY.appendChild(el);
     BODY.scrollTop = BODY.scrollHeight;
+    return el;
   }
   function typing(){
     const el = document.createElement('div');
@@ -242,73 +270,84 @@
     });
   }
 
-  function reply(userText){
-    const q = userText.toLowerCase().trim();
-    const KB = buildKB();
-    context._lastQ = q;
-
-    if(typeof window.HK_CHATBOT_AI === 'function') return { text: window.HK_CHATBOT_AI(q, KB), chips:null };
-
-    const pm = findProjectMatch(q, KB);
-    if(pm){
-      return {
-        text: `📁 **${pm.title}**\n\n${pm.subtitle?pm.subtitle+'\n\n':''}${pm.url?`<a href="${esc(pm.url)}" target="_blank" rel="noopener" style="color:#28d17c;font-weight:800">Open project ↗</a>`:'Details page pe available hain.'}`,
-        chips: ['Projects?','Skills?','Contact?']
-      };
-    }
-
-    const det = detectIntent(q);
-    if(!det){
-      return {
-        text: rand([
-          `Sorry, woh mujhe nahi pata 😅 Ye try karo:\n\n• **Projects**\n• **Skills**\n• **Education**\n• **Experience**\n• **Contact**\n• **CV**`,
-          `Hmm, samajh nahi aaya 🤔 Pucho: **projects**, **skills**, **education**, ya **contact**.`
-        ]),
-        chips: ['About','Projects','CV','Contact']
-      };
-    }
-    const primary = INTENTS[det.primary];
-    let text = primary.reply(KB);
-    let chips = primary.chips;
-    if(det.secondary) text += '\n\n—\n\n' + INTENTS[det.secondary].reply(KB);
-
-    context.lastIntent = det.primary;
-    save();
-    return { text, chips };
-  }
-
-  function send(text){
+  /* ============ MAIN SEND ============ */
+  async function send(text){
     const userMsg = (text||'').trim();
     if(!userMsg) return;
+
     bubble(userMsg, 'user');
     history.push({ who:'user', text:userMsg });
     save();
     INPUT.value = '';
-    const t = typing();
-    const delay = Math.min(900, 300 + userMsg.length * 8);
-    setTimeout(()=>{
-      t.remove();
-      let answer;
-      try{ answer = reply(userMsg); }catch(e){ answer = { text:'Oops, error 😅 Retry karo.', chips:null }; }
-      const finish = a => {
-        if(typeof a === 'string') a = { text:a, chips:null };
-        bubble(a.text, 'bot');
-        history.push({ who:'bot', text:a.text });
-        save();
-        if(a.chips) renderChips(a.chips);
-      };
-      if(answer && typeof answer.then === 'function'){
-        answer.then(finish).catch(()=> finish({text:'Connection issue 😕', chips:null}));
-      } else if(answer && answer.text !== undefined){
-        finish(answer);
-      } else { finish('Kuch samajh nahi aaya.'); }
-    }, delay);
+
+    const typingEl = typing();
+    const startTime = Date.now();
+
+    try {
+      // Try REAL AI first
+      if(AI_ENABLED){
+        const rl = checkRateLimit();
+        if(!rl.ok){
+          typingEl.remove();
+          const warn = `⏳ Thoda ruk jao — 1 ghante mein 20 messages ki limit hai. **${rl.resetIn} minute** baad try karo.\n\nAbhi yeh try karo: **projects**, **skills**, **contact**`;
+          bubble(warn, 'bot');
+          history.push({ who:'bot', text:warn });
+          save();
+          return;
+        }
+
+        let botBubble = null;
+        await streamGroq(userMsg, (partialText) => {
+          if(!botBubble){
+            typingEl.remove();
+            botBubble = bubble('', 'bot');
+            botBubble.innerHTML = renderMd(partialText) + '<span class="ai-cursor">▍</span>';
+          } else {
+            botBubble.innerHTML = renderMd(partialText) + '<span class="ai-cursor">▍</span>';
+          }
+          BODY.scrollTop = BODY.scrollHeight;
+        });
+
+        if(botBubble){
+          // Remove cursor
+          botBubble.innerHTML = renderMd(botBubble.textContent || botBubble.innerText || '');
+          // Better: re-render from aiMessages last assistant
+          const lastMsg = aiMessages[aiMessages.length-1]?.content || '';
+          botBubble.innerHTML = renderMd(lastMsg);
+          history.push({ who:'bot', text:lastMsg });
+          save();
+          renderChips(['About','Projects','Education?','Contact','CV']);
+          return;
+        }
+      }
+
+      // Fallback
+      typingEl.remove();
+      const reply = keywordFallback(userMsg);
+      bubble(reply, 'bot');
+      history.push({ who:'bot', text:reply });
+      save();
+      renderChips(['Projects?','Skills?','Contact?']);
+
+    } catch(err){
+      console.error('AI error:', err);
+      typingEl.remove();
+      const reply = keywordFallback(userMsg);
+      bubble(reply, 'bot');
+      history.push({ who:'bot', text:reply });
+      save();
+      renderChips(['Projects?','Skills?','Contact?']);
+    }
   }
 
+  /* ============ OPEN / CLOSE ============ */
   function renderAll(){
     BODY.innerHTML = '';
-    history.forEach(m => bubble(m.text, m.who));
-    renderChips(['About','Projects','Skills','CV','Contact']);
+    history.forEach(m => {
+      if(m.who === 'user') bubble(m.text, 'user');
+      else bubble(m.text, 'bot');
+    });
+    renderChips(['About','Projects','Education?','Contact','CV']);
   }
 
   function openPanel(){
@@ -317,17 +356,17 @@
     FAB.classList.add('open');
     document.body.classList.add('chat-open');
     if(!greeted){
-      const greet = rand([
-        `Hey! 👋 Main **HK Assistant** hoon — kuch bhi pucho. Voice input 🎤 bhi available hai!`,
-        `Namaste! 🙏 Pucho kuch bhi — CV summary bhi de sakta hoon.`,
-        `Hi! 😊 Kya jaanna chahoge?`
-      ]);
+      const greet = AI_ENABLED
+        ? `Hey! 👋 Main **HK Assistant** hoon — real AI powered. Kuch bhi pucho (Hinglish ya English). Projects, skills, CV, ya general baatein! 🤖`
+        : `Hey! 👋 Main **HK Assistant** hoon. Pucho — projects, skills, CV, ya contact.`;
       bubble(greet, 'bot');
       history.push({ who:'bot', text:greet });
       save();
       greeted = true;
-      renderChips(['About','Projects','Education?','Experience?','CV','Contact']);
-    } else { renderAll(); }
+      renderChips(['About','Projects','Education?','Contact','CV']);
+    } else {
+      renderAll();
+    }
     setTimeout(()=> INPUT.focus(), 250);
   }
   function closePanel(){
@@ -338,7 +377,7 @@
     stopListening();
   }
 
-  /* -------- Voice input -------- */
+  /* ============ VOICE ============ */
   let recognition = null, listening = false;
   function stopListening(){
     if(recognition && listening){ try{ recognition.stop(); }catch(e){} }
@@ -351,11 +390,10 @@
     recognition = new SR();
     recognition.lang = 'en-IN';
     recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
     recognition.onresult = e => {
-      const text = e.results[0][0].transcript;
-      INPUT.value = text;
-      send(text);
+      const t = e.results[0][0].transcript;
+      INPUT.value = t;
+      send(t);
     };
     recognition.onend = () => { listening = false; MIC?.classList.remove('listening'); };
     recognition.onerror = () => { listening = false; MIC?.classList.remove('listening'); };
