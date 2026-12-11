@@ -4,11 +4,11 @@
 (function(){
   /* ============ CONFIG — YAHAN API KEY DAALO ============ */
   const AI_CONFIG = {
-    apiKey: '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',  // 👈 gsk_... (quotes ke andar)
-    model:  'llama-3.3-70b-versatile',
-    maxTokens: 500,
-    temperature: 0.7
-  };
+  apiKey: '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',
+  model:  'openai/gpt-oss-120b',  // 👈 Groq ka naya recommended model
+  maxTokens: 500,
+  temperature: 0.7
+};
   // Auto-clean key (spaces, quotes, newlines hata do)
   AI_CONFIG.apiKey = String(AI_CONFIG.apiKey || '').trim().replace(/^["']|["']$/g, '');
   const AI_ENABLED = AI_CONFIG.apiKey.length > 10 && AI_CONFIG.apiKey.startsWith('gsk_') && !AI_CONFIG.apiKey.includes('PASTE_');
