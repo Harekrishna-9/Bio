@@ -221,7 +221,26 @@
       <a href="admin.html">Admin</a>
     </footer>
   </main>
+<!-- ===== HK Assistant Chatbot ===== -->
+<button class="chat-fab" id="chatFab" aria-label="Open chat">
+  <span>💬</span>
+</button>
 
+<div class="chat-panel" id="chatPanel" aria-hidden="true">
+  <div class="chat-head">
+    <div class="chat-head-info">
+      <div class="chat-avatar">H</div>
+      <div><b>HK Assistant</b><small>Ask me anything</small></div>
+    </div>
+    <button class="chat-close" id="chatClose" aria-label="Close chat">×</button>
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-quick" id="chatQuick"></div>
+  <form class="chat-form" id="chatForm">
+    <input type="text" id="chatInput" placeholder="Type your question..." autocomplete="off" maxlength="200">
+    <button type="submit" aria-label="Send">➤</button>
+  </form>
+</div>
   <!-- ===== Mobile sticky CTA ===== -->
   <div class="mobile-cta" id="mobileCta">
     <a href="mailto:pharekrishna09@gmail.com" data-track="Email-mobile">✉ Email</a>
@@ -321,5 +340,6 @@
       }).observe(document.body, { childList:true, subtree:true });
     })();
   </script>
+  <script src="chatbot.js"></script>
 </body>
 </html>
