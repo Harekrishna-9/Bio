@@ -341,7 +341,7 @@ const next=$("#musicNextBtn"); if(next) next.onclick=()=>{if(!playlist.length)re
 
 $("#year").textContent=new Date().getFullYear();
 loadAll();
-/* ===== BATCH 4: Scroll Bar & 3D Tilt ===== */
+/* ===== BATCH 4: Scroll Bar & 3D Tilt (FIXED) ===== */
 (function() {
   // 1. Scroll Progress Bar Logic
   window.addEventListener('scroll', () => {
@@ -352,32 +352,37 @@ loadAll();
     if (progress) progress.style.width = scrolled + '%';
   });
 
-  // 2. 3D Tilt Effect Logic
-  // Sirf desktop/mouse devices par chalega, mobile par nahi
+  // 2. 3D Tilt Effect (Event Delegation for Dynamic Elements)
   if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    const tiltCards = document.querySelectorAll('.project-card, .timeline-content, .social-grid a, .stats-card');
+    const selectors = '.project-card, .timeline-content, .social-grid a, .stats-card, .qr-card';
     
-    tiltCards.forEach(card => {
-      card.classList.add('tilt-card');
-      
-      card.addEventListener('mousemove', e => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        
-        // Max 10 degree ka tilt
-        const rotateX = ((y - centerY) / centerY) * -10; 
-        const rotateY = ((x - centerX) / centerX) * 10;
-        
-        card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
-      });
+    document.body.addEventListener('mousemove', (e) => {
+      const card = e.target.closest(selectors);
+      if (!card) return;
 
-      card.addEventListener('mouseleave', () => {
-        card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
-      });
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      
+      // Tilt degrees
+      const rotateX = ((y - centerY) / centerY) * -10; 
+      const rotateY = ((x - centerX) / centerX) * 10;
+      
+      card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+      card.style.transition = 'transform 0.1s ease-out'; // Smooth follow
     });
+
+    // Mouse hatne par wapas normal
+    document.body.addEventListener('mouseout', (e) => {
+      const card = e.target.closest(selectors);
+      if (!card) return;
+      // Check if actually leaving the card (not just moving between children)
+      if (!card.contains(e.relatedTarget)) {
+        card.style.transform = '';
+        card.style.transition = 'transform 0.3s ease'; // Smooth return
+      }
+    }, true);
   }
 })();
